@@ -1,0 +1,12 @@
+{
+  "name": "program",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "boost-system",
+    "boost-thread",
+    "boost-asio",
+    "boost-beast",
+    "nlohmann-json",
+    "sqlite3"
+  ]
+}

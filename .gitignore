@@ -1,0 +1,42 @@
+# C++ Build artifacts
+*.o
+*.so
+*.dylib
+*.a
+*.lib
+*.exe
+*.dll
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.cmake
+
+# Build directories
+build/
+Build/
+dist/
+*.out
+
+# IDE
+.vscode/
+../Program/.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Database
+*.db
+*.db-journal
+
+# Logs
+*.log
