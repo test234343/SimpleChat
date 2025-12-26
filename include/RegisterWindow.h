@@ -8,11 +8,18 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QWidget>
+#include <QGraphicsDropShadowEffect>
 
 namespace Ui {
 class RegisterWindow;
 }
 
+/**
+ * @brief RegisterWindow - Modern registration dialog matching LoginWindow design
+ * 
+ * Feature: modern-ui-redesign
+ * Validates: Requirements 7.3, 7.6
+ */
 class RegisterWindow : public QDialog
 {
     Q_OBJECT
@@ -39,6 +46,7 @@ private slots:
 private:
     void applyTheme(bool isDark);
     void resetFormState();
+    void showErrorWithShake(const QString& message);
     
     Ui::RegisterWindow *ui;
     std::shared_ptr<ChatClient> client_;
@@ -61,6 +69,10 @@ private:
     QWidget* confirmContainer_;
     QWidget* strengthWidget_;
     QLabel* loginLinkLabel_;
+    
+    // Card container with shadow (matching LoginWindow)
+    QWidget* registerCard_;
+    QGraphicsDropShadowEffect* cardShadow_;
     
     enum PasswordStrength {
         Weak,

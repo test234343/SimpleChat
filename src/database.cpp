@@ -74,6 +74,9 @@ bool Database::createTables() {
             text TEXT,
             imageUrl TEXT,
             replyTo_id TEXT,
+            voice_file_id TEXT,
+            voice_duration INTEGER,
+            voice_mime_type TEXT,
             timestamp INTEGER NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE,
@@ -82,17 +85,58 @@ bool Database::createTables() {
         );
     )";
 
-    // Indexes for performance
-    std::string indexesSql = R"(
-        CREATE INDEX IF NOT EXISTS idx_messages_chat_timestamp ON messages(chat_id, timestamp DESC);
-        CREATE INDEX IF NOT EXISTS idx_participants_user ON chat_participants(user_id);
-    )";
+    if (!executeSQL(usersSql) ||
+        !executeSQL(chatsSql) ||
+        !executeSQL(participantsSql) ||
+        !executeSQL(messagesSql)) {
+        return false;
+    }
 
-    return executeSQL(usersSql) &&
-           executeSQL(chatsSql) &&
-           executeSQL(participantsSql) &&
-           executeSQL(messagesSql) &&
-           executeSQL(indexesSql);
+    // Run migrations for existing databases
+    if (!runMigrations()) {
+        return false;
+    }
+
+    // Indexes for performance (run after migrations)
+    std::string indexesSql1 = "CREATE INDEX IF NOT EXISTS idx_messages_chat_timestamp ON messages(chat_id, timestamp DESC);";
+    std::string indexesSql2 = "CREATE INDEX IF NOT EXISTS idx_participants_user ON chat_participants(user_id);";
+    std::string indexesSql3 = "CREATE INDEX IF NOT EXISTS idx_messages_voice ON messages(voice_file_id) WHERE voice_file_id IS NOT NULL;";
+
+    return executeSQL(indexesSql1) &&
+           executeSQL(indexesSql2) &&
+           executeSQL(indexesSql3);
+}
+
+bool Database::runMigrations() {
+    // Migration: Add voice message columns if they don't exist
+    // Check if voice_file_id column exists
+    std::string checkSql = "SELECT voice_file_id FROM messages LIMIT 1;";
+    sqlite3_stmt* stmt = nullptr;
+    int rc = sqlite3_prepare_v2(db_, checkSql.c_str(), -1, &stmt, nullptr);
+    
+    if (rc != SQLITE_OK) {
+        // Column doesn't exist, add it
+        std::cout << "[Database] Running migration: Adding voice message columns..." << std::endl;
+        
+        if (!executeSQL("ALTER TABLE messages ADD COLUMN voice_file_id TEXT;")) {
+            std::cerr << "[Database] Migration failed: voice_file_id" << std::endl;
+            return false;
+        }
+        if (!executeSQL("ALTER TABLE messages ADD COLUMN voice_duration INTEGER;")) {
+            std::cerr << "[Database] Migration failed: voice_duration" << std::endl;
+            return false;
+        }
+        if (!executeSQL("ALTER TABLE messages ADD COLUMN voice_mime_type TEXT;")) {
+            std::cerr << "[Database] Migration failed: voice_mime_type" << std::endl;
+            return false;
+        }
+        
+        std::cout << "[Database] Migration completed: Voice message columns added" << std::endl;
+    } else {
+        sqlite3_finalize(stmt);
+    }
+    
+    return true;
 }
 
 void Database::beginTransaction() {
@@ -573,8 +617,8 @@ bool Database::insertMessage(const std::string& chatId, const Message& message) 
     if (!db_) return false;
 
     std::string sql = R"(
-        INSERT INTO messages (id, chat_id, sender_id, text, imageUrl, timestamp)
-        VALUES (?, ?, ?, ?, ?, ?);
+        INSERT INTO messages (id, chat_id, sender_id, text, imageUrl, voice_file_id, voice_duration, voice_mime_type, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
     )";
 
     sqlite3_stmt* stmt = nullptr;
@@ -595,7 +639,18 @@ bool Database::insertMessage(const std::string& chatId, const Message& message) 
         sqlite3_bind_null(stmt, 5);
     }
 
-    sqlite3_bind_int64(stmt, 6, message.timestamp);
+    // Voice metadata
+    if (message.voiceData && message.voiceData->isValid()) {
+        sqlite3_bind_text(stmt, 6, message.voiceData->fileId.c_str(), -1, SQLITE_STATIC);
+        sqlite3_bind_int(stmt, 7, message.voiceData->durationSecs);
+        sqlite3_bind_text(stmt, 8, message.voiceData->mimeType.c_str(), -1, SQLITE_STATIC);
+    } else {
+        sqlite3_bind_null(stmt, 6);
+        sqlite3_bind_null(stmt, 7);
+        sqlite3_bind_null(stmt, 8);
+    }
+
+    sqlite3_bind_int64(stmt, 9, message.timestamp);
 
     rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
@@ -614,6 +669,7 @@ std::vector<Message> Database::getMessages(const std::string& chatId,
     std::string sql = R"(
         SELECT 
             m.id, m.sender_id, m.text, m.imageUrl, m.timestamp,
+            m.voice_file_id, m.voice_duration, m.voice_mime_type,
             r.id, r.text, r.imageUrl, u.name
         FROM messages m
         LEFT JOIN messages r ON m.replyTo_id = r.id
@@ -639,7 +695,10 @@ std::vector<Message> Database::getMessages(const std::string& chatId,
         Message msg;
         msg.id = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
         msg.senderId = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
-        msg.text = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+        
+        if (sqlite3_column_text(stmt, 2) != nullptr) {
+            msg.text = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+        }
         
         if (sqlite3_column_text(stmt, 3) != nullptr) {
             msg.imageUrl = std::string(reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3)));
@@ -647,18 +706,31 @@ std::vector<Message> Database::getMessages(const std::string& chatId,
         
         msg.timestamp = sqlite3_column_int64(stmt, 4);
 
-        // Process Reply Context
+        // Voice metadata
         if (sqlite3_column_text(stmt, 5) != nullptr) {
-            ReplyContext reply;
-            reply.id = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
-            reply.text = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 6));
-            
+            VoiceMetadata voice;
+            voice.fileId = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
+            voice.durationSecs = sqlite3_column_int(stmt, 6);
             if (sqlite3_column_text(stmt, 7) != nullptr) {
-                reply.imageUrl = std::string(reinterpret_cast<const char*>(sqlite3_column_text(stmt, 7)));
+                voice.mimeType = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 7));
+            }
+            msg.voiceData = voice;
+        }
+
+        // Process Reply Context (columns shifted by 3 due to voice fields)
+        if (sqlite3_column_text(stmt, 8) != nullptr) {
+            ReplyContext reply;
+            reply.id = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 8));
+            if (sqlite3_column_text(stmt, 9) != nullptr) {
+                reply.text = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 9));
             }
             
-            if (sqlite3_column_text(stmt, 8) != nullptr) {
-                reply.senderName = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 8));
+            if (sqlite3_column_text(stmt, 10) != nullptr) {
+                reply.imageUrl = std::string(reinterpret_cast<const char*>(sqlite3_column_text(stmt, 10)));
+            }
+            
+            if (sqlite3_column_text(stmt, 11) != nullptr) {
+                reply.senderName = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 11));
             } else {
                 reply.senderName = "Unknown";
             }

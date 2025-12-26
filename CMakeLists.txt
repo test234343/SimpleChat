@@ -45,7 +45,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 # ---- Qt6 (из официального установщика) ----
 set(CMAKE_PREFIX_PATH "D:/Apps/Qt/6.10.1/mingw_64")  # Замените на вашу версию Qt
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network)
 
 # ============================================================================
 # Исходники
@@ -56,6 +56,8 @@ set(SERVER_SOURCES
         ${SRC_DIR}/database.cpp
         ${SRC_DIR}/chat_service.cpp
         ${SRC_DIR}/json_handler.cpp
+        ${SRC_DIR}/audio_storage.cpp
+        ${SRC_DIR}/http_audio_api.cpp
         ${SRC_DIR}/main_server.cpp
 )
 
@@ -70,6 +72,26 @@ set(QT_CLIENT_SOURCES
         ${SRC_DIR}/chat_client.cpp
         ${SRC_DIR}/json_handler.cpp
         ${SRC_DIR}/types.cpp
+        ${SRC_DIR}/ThemeManager.cpp
+        ${SRC_DIR}/StyleEngine.cpp
+        ${SRC_DIR}/ToastManager.cpp
+        ${SRC_DIR}/SkeletonLoader.cpp
+        ${SRC_DIR}/TypingIndicator.cpp
+        ${SRC_DIR}/RippleEffect.cpp
+        ${SRC_DIR}/BounceButton.cpp
+        ${SRC_DIR}/MessageAnimation.cpp
+        ${SRC_DIR}/StatusIndicator.cpp
+        ${SRC_DIR}/FeedbackAnimation.cpp
+        ${SRC_DIR}/SwipeGestureHandler.cpp
+        ${SRC_DIR}/LongPressHandler.cpp
+        ${SRC_DIR}/Tooltip.cpp
+        ${SRC_DIR}/MessageDelegate.cpp
+        ${SRC_DIR}/MessageModel.cpp
+        ${SRC_DIR}/GlassWidget.cpp
+        ${SRC_DIR}/VoiceRecorder.cpp
+        ${SRC_DIR}/VoicePlayer.cpp
+        ${SRC_DIR}/HttpClient.cpp
+        ${SRC_DIR}/AudioCache.cpp
 )
 
 # Уменьшаем уровень отладки для GCC/MinGW, чтобы избежать ошибки "string table overflow"
@@ -125,6 +147,27 @@ add_executable(chat_client_qt
         ${INCLUDE_DIR}/ProfileWindow.h
         ${INCLUDE_DIR}/SettingsWindow.h
         ${INCLUDE_DIR}/ContactItemDelegate.h
+        ${INCLUDE_DIR}/ThemeManager.h
+        ${INCLUDE_DIR}/StyleEngine.h
+        ${INCLUDE_DIR}/ToastManager.h
+        ${INCLUDE_DIR}/SkeletonLoader.h
+        ${INCLUDE_DIR}/TypingIndicator.h
+        ${INCLUDE_DIR}/RippleEffect.h
+        ${INCLUDE_DIR}/BounceButton.h
+        ${INCLUDE_DIR}/MessageAnimation.h
+        ${INCLUDE_DIR}/StatusIndicator.h
+        ${INCLUDE_DIR}/FeedbackAnimation.h
+        ${INCLUDE_DIR}/SwipeGestureHandler.h
+        ${INCLUDE_DIR}/LongPressHandler.h
+        ${INCLUDE_DIR}/Tooltip.h
+        ${INCLUDE_DIR}/MessageDelegate.h
+        ${INCLUDE_DIR}/MessageData.h
+        ${INCLUDE_DIR}/MessageModel.h
+        ${INCLUDE_DIR}/GlassWidget.h
+        ${INCLUDE_DIR}/VoiceRecorder.h
+        ${INCLUDE_DIR}/VoicePlayer.h
+        ${INCLUDE_DIR}/HttpClient.h
+        ${INCLUDE_DIR}/AudioCache.h
 )
 
 set_property(TARGET chat_client_qt PROPERTY AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/ui")
@@ -155,6 +198,8 @@ target_link_libraries(chat_client_qt PRIVATE
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets
+        Qt6::Multimedia
+        Qt6::Network
         Boost::system
         Boost::asio
         Boost::thread
@@ -246,3 +291,163 @@ target_link_libraries(check_passwords PRIVATE
 set_target_properties(chat_server chat_client_qt init_db list_users check_passwords PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
+
+
+# ============================================================================
+# Testing (Property-Based Tests with RapidCheck)
+# ============================================================================
+
+# Enable testing
+enable_testing()
+
+# Find GTest and RapidCheck (optional - may not be installed)
+find_package(GTest CONFIG QUIET)
+find_package(rapidcheck CONFIG QUIET)
+
+if(GTest_FOUND AND rapidcheck_FOUND)
+    message(STATUS "GTest and RapidCheck found - building tests")
+    
+    # ThemeManager test sources
+    set(THEME_MANAGER_TEST_SOURCES
+        tests/ThemeManagerTests.cpp
+        ${SRC_DIR}/ThemeManager.cpp
+    )
+
+    # Create ThemeManager test executable
+    add_executable(theme_manager_tests ${THEME_MANAGER_TEST_SOURCES})
+
+    # StyleEngine test sources
+    set(STYLE_ENGINE_TEST_SOURCES
+        tests/StyleEngineTests.cpp
+        ${SRC_DIR}/StyleEngine.cpp
+    )
+
+    # Create StyleEngine test executable
+    add_executable(style_engine_tests ${STYLE_ENGINE_TEST_SOURCES})
+
+    # ContactItemDelegate test sources
+    set(CONTACT_ITEM_DELEGATE_TEST_SOURCES
+        tests/ContactItemDelegateTests.cpp
+        ${SRC_DIR}/ContactItemDelegate.cpp
+        ${SRC_DIR}/StyleEngine.cpp
+    )
+
+    # Create ContactItemDelegate test executable
+    add_executable(contact_item_delegate_tests ${CONTACT_ITEM_DELEGATE_TEST_SOURCES})
+
+    # MessageDelegate test sources
+    set(MESSAGE_DELEGATE_TEST_SOURCES
+        tests/MessageDelegateTests.cpp
+        ${SRC_DIR}/MessageDelegate.cpp
+    )
+
+    # Create MessageDelegate test executable
+    add_executable(message_delegate_tests ${MESSAGE_DELEGATE_TEST_SOURCES})
+
+    # MessageData test sources
+    set(MESSAGE_DATA_TEST_SOURCES
+        tests/MessageDataTests.cpp
+    )
+
+    # Create MessageData test executable
+    add_executable(message_data_tests ${MESSAGE_DATA_TEST_SOURCES})
+
+    # MessageModel test sources
+    set(MESSAGE_MODEL_TEST_SOURCES
+        tests/MessageModelTests.cpp
+        ${SRC_DIR}/MessageModel.cpp
+    )
+
+    # Create MessageModel test executable
+    add_executable(message_model_tests ${MESSAGE_MODEL_TEST_SOURCES})
+
+    target_include_directories(theme_manager_tests PRIVATE 
+        ${INCLUDE_DIR}
+    )
+
+    target_link_libraries(theme_manager_tests PRIVATE
+        Qt6::Core
+        GTest::gtest
+        GTest::gtest_main
+        rapidcheck
+    )
+
+    target_include_directories(style_engine_tests PRIVATE 
+        ${INCLUDE_DIR}
+    )
+
+    target_link_libraries(style_engine_tests PRIVATE
+        Qt6::Core
+        GTest::gtest
+        GTest::gtest_main
+        rapidcheck
+    )
+
+    target_include_directories(contact_item_delegate_tests PRIVATE 
+        ${INCLUDE_DIR}
+    )
+
+    target_link_libraries(contact_item_delegate_tests PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        GTest::gtest
+        GTest::gtest_main
+        rapidcheck
+    )
+
+    target_include_directories(message_delegate_tests PRIVATE 
+        ${INCLUDE_DIR}
+    )
+
+    target_link_libraries(message_delegate_tests PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        GTest::gtest
+        GTest::gtest_main
+        rapidcheck
+    )
+
+    target_include_directories(message_data_tests PRIVATE 
+        ${INCLUDE_DIR}
+    )
+
+    target_link_libraries(message_data_tests PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        GTest::gtest
+        GTest::gtest_main
+        rapidcheck
+    )
+
+    target_include_directories(message_model_tests PRIVATE 
+        ${INCLUDE_DIR}
+    )
+
+    target_link_libraries(message_model_tests PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        GTest::gtest
+        GTest::gtest_main
+        rapidcheck
+    )
+
+    # Add tests to CTest
+    add_test(NAME ThemeManagerTests COMMAND theme_manager_tests)
+    add_test(NAME StyleEngineTests COMMAND style_engine_tests)
+    add_test(NAME ContactItemDelegateTests COMMAND contact_item_delegate_tests)
+    add_test(NAME MessageDelegateTests COMMAND message_delegate_tests)
+    add_test(NAME MessageDataTests COMMAND message_data_tests)
+    add_test(NAME MessageModelTests COMMAND message_model_tests)
+
+    # Set output directory for tests
+    set_target_properties(theme_manager_tests style_engine_tests contact_item_delegate_tests message_delegate_tests message_data_tests message_model_tests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    )
+else()
+    message(STATUS "GTest or RapidCheck not found - skipping tests")
+    message(STATUS "To enable tests, add 'gtest' and 'rapidcheck' to vcpkg.json")
+endif()

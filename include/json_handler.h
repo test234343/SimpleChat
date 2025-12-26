@@ -20,6 +20,7 @@ json userToJson(const User& user, bool includePassword = false);
 json messageToJson(const Message& message);
 json chatToJson(const Chat& chat);
 json eventToJson(const Event& event);
+json voiceMetadataToJson(const VoiceMetadata& voice);
 
 // ============================================================================
 // DESERIALIZATION (JSON → struct)
@@ -29,6 +30,7 @@ User jsonToUser(const json& j);
 Message jsonToMessage(const json& j);
 Chat jsonToChat(const json& j);
 Event jsonToEvent(const json& j);
+VoiceMetadata jsonToVoiceMetadata(const json& j);
 
 // ============================================================================
 // VALIDATION

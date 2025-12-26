@@ -215,6 +215,12 @@ private:
     bool createTables();
 
     /**
+     * @brief Выполнить миграции для существующих БД
+     * @return true если успешно
+     */
+    bool runMigrations();
+
+    /**
      * @brief Выполнить SQL запрос
      * @param sql SQL строка
      * @return true если успешно

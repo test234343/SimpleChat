@@ -6,11 +6,18 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QWidget>
+#include <QGraphicsDropShadowEffect>
 
 namespace Ui {
 class LoginWindow;
 }
 
+/**
+ * @brief LoginWindow - Modern login dialog with centered card design
+ * 
+ * Feature: modern-ui-redesign
+ * Validates: Requirements 7.1, 7.2, 7.4, 7.5
+ */
 class LoginWindow : public QDialog
 {
     Q_OBJECT
@@ -30,6 +37,7 @@ private slots:
 
 private:
     void applyTheme(bool isDark);
+    void showErrorWithShake(const QString& message);
     
     Ui::LoginWindow *ui;
     
@@ -47,6 +55,10 @@ private:
     QWidget* usernameContainer_;
     QWidget* passwordContainer_;
     QLabel* forgotPasswordLinkLabel_;
+    
+    // Card container with shadow (Requirement 7.1)
+    QWidget* loginCard_;
+    QGraphicsDropShadowEffect* cardShadow_;
 };
 
 #endif // LOGINWINDOW_H

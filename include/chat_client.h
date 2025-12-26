@@ -52,6 +52,7 @@ public:
     std::vector<User> searchUsers(const std::string& query);
     void sendMessage(const std::string& chatId, const std::string& text);
     void sendMessageWithReply(const std::string& chatId, const std::string& text, const std::string& replyToId);
+    void sendVoiceMessage(const std::string& chatId, const VoiceMetadata& voiceData);
     void sendTyping(const std::string& chatId, bool isTyping);
     void editMessage(const std::string& messageId, const std::string& newText);
     void deleteMessage(const std::string& messageId);

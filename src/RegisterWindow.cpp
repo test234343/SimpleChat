@@ -1,5 +1,7 @@
-#include "RegisterWindow.h"
+    #include "RegisterWindow.h"
 #include "ui_RegisterWindow.h"
+#include "StyleEngine.h"
+#include "ThemeManager.h"
 #include <QGraphicsDropShadowEffect>
 #include <QPropertyAnimation>
 #include <QSequentialAnimationGroup>
@@ -122,14 +124,14 @@ RegisterWindow::RegisterWindow(QWidget *parent) :
     // Присваиваем имя объекту для точного обращения в QSS
     setObjectName("RegisterWindow");
     
-    // Современный дизайн 2025
+    // Современный дизайн 2025 - Matching LoginWindow (Requirement 7.3)
     setWindowTitle("Create Account");
-    setFixedSize(400, 720);
+    setFixedSize(440, 760);
     
-    // Анимация появления окна
+    // Smooth fade-in animation (Requirement 7.6)
     setWindowOpacity(0);
     QPropertyAnimation* fadeIn = new QPropertyAnimation(this, "windowOpacity");
-    fadeIn->setDuration(400);
+    fadeIn->setDuration(AnimationConfig::THEME_TRANSITION_DURATION);
     fadeIn->setStartValue(0.0);
     fadeIn->setEndValue(1.0);
     fadeIn->setEasingCurve(QEasingCurve::OutCubic);
@@ -144,40 +146,56 @@ RegisterWindow::RegisterWindow(QWidget *parent) :
         delete oldLayout;
     }
     
-    QVBoxLayout* mainLayout = new QVBoxLayout(this);
+    // Outer layout для центрирования карточки
+    QVBoxLayout* outerLayout = new QVBoxLayout(this);
+    outerLayout->setSpacing(0);
+    outerLayout->setContentsMargins(24, 24, 24, 24);
+    
+    // Центрированная карточка с 24px border-radius и shadow (matching LoginWindow)
+    registerCard_ = new QWidget(this);
+    registerCard_->setObjectName("registerCard");
+    
+    // Добавляем тень для карточки
+    cardShadow_ = new QGraphicsDropShadowEffect(this);
+    cardShadow_->setBlurRadius(32);
+    cardShadow_->setColor(QColor(0, 0, 0, 60));
+    cardShadow_->setOffset(0, 8);
+    registerCard_->setGraphicsEffect(cardShadow_);
+    
+    QVBoxLayout* mainLayout = new QVBoxLayout(registerCard_);
     mainLayout->setSpacing(0);
-    mainLayout->setContentsMargins(32, 24, 32, 32);
+    mainLayout->setContentsMargins(32, 24, 32, 28);
     
     QHBoxLayout* topBar = new QHBoxLayout();
     topBar->addStretch();
     
-    themeToggleBtn_ = new QPushButton("🌙", this);
+    themeToggleBtn_ = new QPushButton("🌙", registerCard_);
     themeToggleBtn_->setFixedSize(48, 28);
     themeToggleBtn_->setCursor(Qt::PointingHandCursor);
     topBar->addWidget(themeToggleBtn_);
     mainLayout->addLayout(topBar);
     mainLayout->addSpacing(8);
     
-    iconLabel_ = new QLabel("💬", this);
+    iconLabel_ = new QLabel("💬", registerCard_);
     iconLabel_->setAlignment(Qt::AlignCenter);
     mainLayout->addWidget(iconLabel_);
     mainLayout->addSpacing(12);
     
-    titleLabel_ = new QLabel("Create Account", this);
+    titleLabel_ = new QLabel("Create Account", registerCard_);
     titleLabel_->setAlignment(Qt::AlignCenter);
     mainLayout->addWidget(titleLabel_);
     mainLayout->addSpacing(8);
     
-    descLabel_ = new QLabel("Sign up to get started with Chat", this);
+    descLabel_ = new QLabel("Sign up to get started with Chat", registerCard_);
     descLabel_->setAlignment(Qt::AlignCenter);
     mainLayout->addWidget(descLabel_);
     mainLayout->addSpacing(24);
     
     // Email
-    emailLabel_ = new QLabel("Email", this);
-    emailContainer_ = new QWidget(this);
+    emailLabel_ = new QLabel("Email", registerCard_);
+    emailContainer_ = new QWidget(registerCard_);
     emailContainer_->setObjectName("inputContainer");
-    emailContainer_->setMinimumHeight(48);
+    emailContainer_->setMinimumHeight(52);
     QHBoxLayout* emailLayout = new QHBoxLayout(emailContainer_);
     emailLayout->setContentsMargins(16, 0, 16, 0);
     QLabel* emailValidIcon = new QLabel("", emailContainer_);
@@ -186,15 +204,15 @@ RegisterWindow::RegisterWindow(QWidget *parent) :
     emailLayout->addWidget(ui->emailEdit);
     emailLayout->addWidget(emailValidIcon);
     mainLayout->addWidget(emailLabel_);
-    mainLayout->addSpacing(4);
+    mainLayout->addSpacing(6);
     mainLayout->addWidget(emailContainer_);
-    mainLayout->addSpacing(12);
+    mainLayout->addSpacing(14);
     
     // Username
-    usernameLabel_ = new QLabel("Username", this);
-    usernameContainer_ = new QWidget(this);
+    usernameLabel_ = new QLabel("Username", registerCard_);
+    usernameContainer_ = new QWidget(registerCard_);
     usernameContainer_->setObjectName("inputContainer");
-    usernameContainer_->setMinimumHeight(48);
+    usernameContainer_->setMinimumHeight(52);
     QHBoxLayout* usernameLayout = new QHBoxLayout(usernameContainer_);
     usernameLayout->setContentsMargins(16, 0, 16, 0);
     QLabel* usernameValidIcon = new QLabel("", usernameContainer_);
@@ -203,15 +221,15 @@ RegisterWindow::RegisterWindow(QWidget *parent) :
     usernameLayout->addWidget(ui->usernameEdit);
     usernameLayout->addWidget(usernameValidIcon);
     mainLayout->addWidget(usernameLabel_);
-    mainLayout->addSpacing(4);
+    mainLayout->addSpacing(6);
     mainLayout->addWidget(usernameContainer_);
-    mainLayout->addSpacing(12);
+    mainLayout->addSpacing(14);
     
     // Password
-    passwordLabel_ = new QLabel("Password", this);
-    passwordContainer_ = new QWidget(this);
+    passwordLabel_ = new QLabel("Password", registerCard_);
+    passwordContainer_ = new QWidget(registerCard_);
     passwordContainer_->setObjectName("inputContainer");
-    passwordContainer_->setMinimumHeight(48);
+    passwordContainer_->setMinimumHeight(52);
     QHBoxLayout* passwordLayout = new QHBoxLayout(passwordContainer_);
     passwordLayout->setContentsMargins(16, 0, 16, 0);
     QPushButton* togglePassword = new QPushButton("👁", passwordContainer_);
@@ -221,32 +239,32 @@ RegisterWindow::RegisterWindow(QWidget *parent) :
     passwordLayout->addWidget(ui->passwordEdit);
     passwordLayout->addWidget(togglePassword);
     mainLayout->addWidget(passwordLabel_);
-    mainLayout->addSpacing(4);
+    mainLayout->addSpacing(6);
     mainLayout->addWidget(passwordContainer_);
     mainLayout->addSpacing(6);
     
-    strengthWidget_ = new QWidget(this);
+    strengthWidget_ = new QWidget(registerCard_);
     strengthWidget_->setObjectName("strengthWidget");
     QHBoxLayout* strengthLayout = new QHBoxLayout(strengthWidget_);
     strengthLayout->setContentsMargins(0, 0, 0, 0);
-    QProgressBar* passwordStrengthBar = new QProgressBar(this);
+    QProgressBar* passwordStrengthBar = new QProgressBar(registerCard_);
     passwordStrengthBar->setObjectName("passwordStrengthBar");
     passwordStrengthBar->setRange(0, 100);
     passwordStrengthBar->setValue(0);
     passwordStrengthBar->setTextVisible(false);
     passwordStrengthBar->setFixedHeight(4);
-    QLabel* passwordStrengthLabel = new QLabel("", this);
+    QLabel* passwordStrengthLabel = new QLabel("", registerCard_);
     passwordStrengthLabel->setObjectName("passwordStrengthLabel");
     strengthLayout->addWidget(passwordStrengthBar, 1);
     strengthLayout->addWidget(passwordStrengthLabel);
     mainLayout->addWidget(strengthWidget_);
-    mainLayout->addSpacing(12);
+    mainLayout->addSpacing(14);
     
     // Confirm Password
-    confirmPasswordLabel_ = new QLabel("Confirm Password", this);
-    confirmContainer_ = new QWidget(this);
+    confirmPasswordLabel_ = new QLabel("Confirm Password", registerCard_);
+    confirmContainer_ = new QWidget(registerCard_);
     confirmContainer_->setObjectName("inputContainer");
-    confirmContainer_->setMinimumHeight(48);
+    confirmContainer_->setMinimumHeight(52);
     QHBoxLayout* confirmLayout = new QHBoxLayout(confirmContainer_);
     confirmLayout->setContentsMargins(16, 0, 16, 0);
     QLabel* passwordMatchIcon = new QLabel("", confirmContainer_);
@@ -260,15 +278,16 @@ RegisterWindow::RegisterWindow(QWidget *parent) :
     confirmLayout->addWidget(passwordMatchIcon);
     confirmLayout->addWidget(toggleConfirmPassword);
     mainLayout->addWidget(confirmPasswordLabel_);
-    mainLayout->addSpacing(4);
+    mainLayout->addSpacing(6);
     mainLayout->addWidget(confirmContainer_);
-    mainLayout->addSpacing(16);
+    mainLayout->addSpacing(18);
     
     mainLayout->addWidget(ui->agreeCheckBox);
-    mainLayout->addSpacing(20);
+    mainLayout->addSpacing(22);
     
     ui->signUpButton->setCursor(Qt::PointingHandCursor);
-    ui->signUpButton->setMinimumHeight(48);
+    ui->signUpButton->setMinimumHeight(52);
+    ui->signUpButton->setObjectName("primaryButton");
     QGraphicsDropShadowEffect* signUpShadow = new QGraphicsDropShadowEffect(this);
     signUpShadow->setBlurRadius(0);
     signUpShadow->setColor(QColor(99, 102, 241, 0));
@@ -276,20 +295,22 @@ RegisterWindow::RegisterWindow(QWidget *parent) :
     ui->signUpButton->setGraphicsEffect(signUpShadow);
     ui->signUpButton->installEventFilter(new RegisterButtonShadowFilter(signUpShadow, &isDarkTheme_, this));
     mainLayout->addWidget(ui->signUpButton);
-    mainLayout->addSpacing(16);
+    mainLayout->addSpacing(18);
     
-    loginLinkLabel_ = new QLabel(this);
+    loginLinkLabel_ = new QLabel(registerCard_);
     loginLinkLabel_->setAlignment(Qt::AlignCenter);
     loginLinkLabel_->setOpenExternalLinks(false);
     loginLinkLabel_->setCursor(Qt::PointingHandCursor);
     mainLayout->addWidget(loginLinkLabel_);
-    mainLayout->addSpacing(12);
+    mainLayout->addSpacing(14);
     
     ui->errorLabel->setWordWrap(true);
     ui->errorLabel->setAlignment(Qt::AlignCenter);
     ui->errorLabel->hide();
     mainLayout->addWidget(ui->errorLabel);
     mainLayout->addStretch();
+    
+    outerLayout->addWidget(registerCard_);
     
     usernameCheckTimer_ = new QTimer(this);
     usernameCheckTimer_->setSingleShot(true);
@@ -306,7 +327,18 @@ RegisterWindow::RegisterWindow(QWidget *parent) :
     connect(passwordStrengthTimer_, &QTimer::timeout, this, &RegisterWindow::updatePasswordStrength);
     connect(ui->agreeCheckBox, &QCheckBox::checkStateChanged, [this]() { validateForm(); });
     connect(themeToggleBtn_, &QPushButton::clicked, this, &RegisterWindow::toggleTheme);
-    connect(loginLinkLabel_, &QLabel::linkActivated, [this]() { emit showLoginRequested(); });
+    connect(loginLinkLabel_, &QLabel::linkActivated, [this]() { 
+        // Smooth transition to login (Requirement 7.6)
+        QPropertyAnimation* fadeOut = new QPropertyAnimation(this, "windowOpacity");
+        fadeOut->setDuration(AnimationConfig::HOVER_DURATION);
+        fadeOut->setStartValue(1.0);
+        fadeOut->setEndValue(0.0);
+        fadeOut->setEasingCurve(QEasingCurve::InCubic);
+        connect(fadeOut, &QPropertyAnimation::finished, this, [this]() {
+            emit showLoginRequested();
+        });
+        fadeOut->start(QAbstractAnimation::DeleteWhenStopped);
+    });
     
     connect(togglePassword, &QPushButton::clicked, [this, togglePassword]() {
         bool isPass = ui->passwordEdit->echoMode() == QLineEdit::Password;
@@ -338,62 +370,146 @@ void RegisterWindow::toggleTheme() {
 }
 
 void RegisterWindow::applyTheme(bool isDark) {
-    QString bgWindow = isDark ? "#121212" : "#F5F7FA";
-    QString bgContainer = isDark ? "#1E1E1E" : "#FFFFFF";
-    QString borderColor = isDark ? "#2C2C2C" : "#D0D0D0";
-    QString textPrimary = isDark ? "#E0E0E0" : "#2D3436";
-    QString textSecondary = isDark ? "#9E9E9E" : "#636E72";
-    QString accent = "#6366F1";
+    // Using StyleEngine for Telegram-style theming - Matching LoginWindow
+    QString bgWindow = StyleEngine::primaryBackground(isDark);
+    QString bgCard = StyleEngine::secondaryBackground(isDark);
+    QString bgContainer = StyleEngine::surfaceColor(isDark);
+    QString borderColor = StyleEngine::borderColor(isDark);
+    QString textPrimary = StyleEngine::primaryText(isDark);
+    QString textSecondary = StyleEngine::secondaryText(isDark);
     
     // Глобальная очистка фонов для этого окна
     setStyleSheet(QString(
         "QDialog#RegisterWindow { background-color: %1; border: none; }"
         "QWidget { background-color: transparent; border: none; }"
-        "QLabel { color: %2; font-family: 'Inter', 'Roboto', 'Segoe UI', sans-serif; background: transparent; }"
-    ).arg(bgWindow, textPrimary));
+        "QLabel { color: %2; font-family: %3; background: transparent; }"
+    ).arg(bgWindow, textPrimary, Typography::FONT_FAMILY));
     
-    themeToggleBtn_->setText(isDark ? "🌙" : "☀️");
+    // Карточка - Telegram style (clean, minimal shadow)
+    registerCard_->setStyleSheet(QString(
+        "QWidget#registerCard {"
+        "background-color: %1;"
+        "border-radius: 12px;"
+        "}"
+    ).arg(bgCard));
+    
+    // Обновляем тень карточки - Telegram style (subtle)
+    if (cardShadow_) {
+        cardShadow_->setColor(isDark ? QColor(0, 0, 0, 50) : QColor(0, 0, 0, 25));
+        cardShadow_->setBlurRadius(isDark ? 24 : 16);
+    }
+    
+    themeToggleBtn_->setText(isDark ? "D" : "L");
     themeToggleBtn_->setStyleSheet(QString(
-        "QPushButton { background-color: %1; border: 1px solid %2; border-radius: 14px; font-size: 14px; color: %3; }"
-        "QPushButton:hover { background-color: %4; }"
-    ).arg(isDark ? "#2C2C2C" : "#FFFFFF", borderColor, textPrimary, isDark ? "#3C3C3C" : "#E8ECEF"));
+        "QPushButton { background-color: %1; border: none; border-radius: 14px; font-size: 12px; font-weight: 600; color: %2; }"
+        "QPushButton:hover { background-color: %3; }"
+    ).arg(bgContainer, textPrimary, StyleEngine::hoverColor(isDark)));
     
-    titleLabel_->setStyleSheet(QString("font-size: 28px; font-weight: 600; color: %1;").arg(textPrimary));
-    descLabel_->setStyleSheet(QString("font-size: 14px; color: %1;").arg(textSecondary));
+    iconLabel_->setStyleSheet(QString("font-size: 48px; background: transparent; border: none; color: %1;").arg(ThemePalette::ACCENT_PRIMARY));
     
-    auto labelStyle = QString("font-size: 12px; font-weight: 500; color: %1;");
-    emailLabel_->setStyleSheet(labelStyle.arg(textSecondary));
-    usernameLabel_->setStyleSheet(labelStyle.arg(textSecondary));
-    passwordLabel_->setStyleSheet(labelStyle.arg(textSecondary));
-    confirmPasswordLabel_->setStyleSheet(labelStyle.arg(textSecondary));
+    // Telegram-style typography
+    titleLabel_->setStyleSheet(QString(
+        "font-size: %1px; font-weight: %2; color: %3;"
+    ).arg(Typography::FONT_SIZE_TITLE).arg(Typography::FONT_WEIGHT_SEMIBOLD).arg(textPrimary));
     
-    auto containerStyle = QString("QWidget#inputContainer { background-color: %1; border: 1px solid %2; border-radius: 8px; }");
-    emailContainer_->setStyleSheet(containerStyle.arg(bgContainer, borderColor));
-    usernameContainer_->setStyleSheet(containerStyle.arg(bgContainer, borderColor));
-    passwordContainer_->setStyleSheet(containerStyle.arg(bgContainer, borderColor));
-    confirmContainer_->setStyleSheet(containerStyle.arg(bgContainer, borderColor));
+    descLabel_->setStyleSheet(QString(
+        "font-size: %1px; color: %2;"
+    ).arg(Typography::FONT_SIZE_BASE).arg(textSecondary));
     
-    auto editStyle = QString("QLineEdit { background-color: transparent; color: %1; border: none; font-size: 14px; padding: 0; } QLineEdit::placeholder { color: %2; }");
-    ui->emailEdit->setStyleSheet(editStyle.arg(textPrimary, textSecondary));
-    ui->usernameEdit->setStyleSheet(editStyle.arg(textPrimary, textSecondary));
-    ui->passwordEdit->setStyleSheet(editStyle.arg(textPrimary, textSecondary));
-    ui->confirmPasswordEdit->setStyleSheet(editStyle.arg(textPrimary, textSecondary));
+    auto labelStyle = QString("font-size: %1px; font-weight: %2; color: %3;")
+        .arg(Typography::FONT_SIZE_SM).arg(Typography::FONT_WEIGHT_MEDIUM).arg(textSecondary);
+    emailLabel_->setStyleSheet(labelStyle);
+    usernameLabel_->setStyleSheet(labelStyle);
+    passwordLabel_->setStyleSheet(labelStyle);
+    confirmPasswordLabel_->setStyleSheet(labelStyle);
     
-    auto eyeBtnStyle = QString("QPushButton { background-color: transparent; border: none; font-size: 16px; color: %1; } QPushButton:hover { color: %2; }");
+    // Telegram-style input containers (rounded, clean)
+    auto containerStyle = QString(
+        "QWidget#inputContainer {"
+        "background-color: %1;"
+        "border: none;"
+        "border-radius: 10px;"
+        "}"
+    );
+    emailContainer_->setStyleSheet(containerStyle.arg(bgContainer));
+    usernameContainer_->setStyleSheet(containerStyle.arg(bgContainer));
+    passwordContainer_->setStyleSheet(containerStyle.arg(bgContainer));
+    confirmContainer_->setStyleSheet(containerStyle.arg(bgContainer));
+    
+    auto editStyle = QString(
+        "QLineEdit {"
+        "background-color: transparent;"
+        "color: %1;"
+        "border: none;"
+        "font-size: %2px;"
+        "padding: 0;"
+        "}"
+        "QLineEdit::placeholder { color: %3; }"
+    ).arg(textPrimary).arg(Typography::FONT_SIZE_BASE).arg(textSecondary);
+    ui->emailEdit->setStyleSheet(editStyle);
+    ui->usernameEdit->setStyleSheet(editStyle);
+    ui->passwordEdit->setStyleSheet(editStyle);
+    ui->confirmPasswordEdit->setStyleSheet(editStyle);
+    
+    auto eyeBtnStyle = QString(
+        "QPushButton { background-color: transparent; border: none; font-size: 14px; color: %1; }"
+        "QPushButton:hover { color: %2; }"
+    ).arg(textSecondary, textPrimary);
     for(auto* btn : {findChild<QPushButton*>("togglePassword"), findChild<QPushButton*>("toggleConfirmPassword")})
-        if(btn) btn->setStyleSheet(eyeBtnStyle.arg(textSecondary, textPrimary));
+        if(btn) btn->setStyleSheet(eyeBtnStyle);
     
     QProgressBar* pb = findChild<QProgressBar*>("passwordStrengthBar");
-    if (pb) pb->setStyleSheet(QString("QProgressBar { background-color: %1; border: none; border-radius: 2px; } QProgressBar::chunk { background-color: #6366F1; border-radius: 2px; }").arg(isDark ? "#2C2C2C" : "#E0E0E0"));
+    if (pb) pb->setStyleSheet(QString(
+        "QProgressBar { background-color: %1; border: none; border-radius: 2px; }"
+        "QProgressBar::chunk { background-color: %2; border-radius: 2px; }"
+    ).arg(borderColor, ThemePalette::ACCENT_PRIMARY));
     
     QLabel* sl = findChild<QLabel*>("passwordStrengthLabel");
-    if (sl) sl->setStyleSheet(QString("font-size: 11px; font-weight: 600; color: %1;").arg(textSecondary));
+    if (sl) sl->setStyleSheet(QString("font-size: %1px; font-weight: %2; color: %3;")
+        .arg(Typography::FONT_SIZE_XS).arg(Typography::FONT_WEIGHT_SEMIBOLD).arg(textSecondary));
     
-    ui->agreeCheckBox->setStyleSheet(QString("QCheckBox { color: %1; font-size: 13px; spacing: 8px; } QCheckBox::indicator { width: 18px; height: 18px; border: 1px solid %2; border-radius: 4px; background-color: %3; } QCheckBox::indicator:checked { background-color: %4; border: 1px solid %4; }").arg(textPrimary, borderColor, bgContainer, accent));
+    ui->agreeCheckBox->setStyleSheet(QString(
+        "QCheckBox { color: %1; font-size: %2px; spacing: 8px; }"
+        "QCheckBox::indicator { width: 18px; height: 18px; border: 2px solid %3; border-radius: 4px; background-color: transparent; }"
+        "QCheckBox::indicator:checked { background-color: %4; border: 2px solid %4; }"
+        "QCheckBox::indicator:hover { border-color: %4; }"
+    ).arg(textPrimary).arg(Typography::FONT_SIZE_SM).arg(borderColor).arg(ThemePalette::ACCENT_PRIMARY));
     
-    loginLinkLabel_->setText(QString("<a href='#' style='color: %1; text-decoration: none; font-size: 13px;'>Already have an account? <b>Sign in</b></a>").arg(accent));
+    loginLinkLabel_->setText(QString(
+        "<a href='#' style='color: %1; text-decoration: none; font-size: %2px;'>Already have an account? <b>Sign in</b></a>"
+    ).arg(ThemePalette::ACCENT_PRIMARY).arg(Typography::FONT_SIZE_SM));
     
-    ui->signUpButton->setStyleSheet(QString("QPushButton { background-color: %1; color: #ffffff; border: none; border-radius: 8px; font-weight: 600; font-size: 15px; } QPushButton:hover { background-color: #5558E3; } QPushButton:disabled { background-color: %2; color: %3; }").arg(accent, isDark ? "#2C2C2C" : "#E0E0E0", isDark ? "#6E6E6E" : "#9E9E9E"));
+    // Primary button - Telegram blue
+    ui->signUpButton->setStyleSheet(QString(
+        "QPushButton#primaryButton {"
+        "background-color: %1;"
+        "color: #ffffff;"
+        "border: none;"
+        "border-radius: 10px;"
+        "font-weight: %2;"
+        "font-size: %3px;"
+        "}"
+        "QPushButton#primaryButton:hover { background-color: %4; }"
+        "QPushButton#primaryButton:pressed { background-color: %5; }"
+        "QPushButton#primaryButton:disabled {"
+        "background-color: %6;"
+        "color: %7;"
+        "}"
+    ).arg(ThemePalette::ACCENT_PRIMARY)
+     .arg(Typography::FONT_WEIGHT_MEDIUM).arg(Typography::FONT_SIZE_BASE)
+     .arg(ThemePalette::ACCENT_HOVER, ThemePalette::ACCENT_PRESSED)
+     .arg(borderColor, textSecondary));
+    
+    // Error label - Telegram style
+    ui->errorLabel->setStyleSheet(QString(
+        "QLabel {"
+        "color: %1;"
+        "font-size: %2px;"
+        "padding: 10px 14px;"
+        "background-color: rgba(229, 57, 53, 0.1);"
+        "border-radius: 8px;"
+        "}"
+    ).arg(ThemePalette::ERROR_COLOR).arg(Typography::FONT_SIZE_SM));
 }
 
 void RegisterWindow::on_emailEdit_textChanged(const QString& text) {
@@ -506,8 +622,7 @@ void RegisterWindow::on_signUpButton_clicked() {
     if (!client_ || !client_->isConnected()) {
         client_ = std::make_shared<ChatClient>("localhost", 8080);
         if (!client_->connect()) {
-            ui->errorLabel->setText("❌ Failed to connect to server");
-            ui->errorLabel->show();
+            showErrorWithShake("❌ Failed to connect to server");
             resetFormState();
             return;
         }
@@ -520,10 +635,35 @@ void RegisterWindow::on_signUpButton_clicked() {
         emit registerSuccessful(client_);
         accept();
     } catch (const std::exception& e) {
-        ui->errorLabel->setText(QString("❌ %1").arg(e.what()));
-        ui->errorLabel->show();
+        showErrorWithShake(QString("❌ %1").arg(e.what()));
         resetFormState();
     }
+}
+
+void RegisterWindow::showErrorWithShake(const QString& message)
+{
+    // Shake animation для ошибок (matching LoginWindow)
+    ui->errorLabel->setText(message);
+    ui->errorLabel->show();
+    
+    // Создаем shake animation для карточки
+    QPropertyAnimation* shakeAnim = new QPropertyAnimation(registerCard_, "pos");
+    shakeAnim->setDuration(AnimationConfig::STATE_CHANGE_DURATION * 2);
+    
+    QPoint startPos = registerCard_->pos();
+    shakeAnim->setKeyValueAt(0, startPos);
+    shakeAnim->setKeyValueAt(0.1, startPos + QPoint(-8, 0));
+    shakeAnim->setKeyValueAt(0.2, startPos + QPoint(8, 0));
+    shakeAnim->setKeyValueAt(0.3, startPos + QPoint(-6, 0));
+    shakeAnim->setKeyValueAt(0.4, startPos + QPoint(6, 0));
+    shakeAnim->setKeyValueAt(0.5, startPos + QPoint(-4, 0));
+    shakeAnim->setKeyValueAt(0.6, startPos + QPoint(4, 0));
+    shakeAnim->setKeyValueAt(0.7, startPos + QPoint(-2, 0));
+    shakeAnim->setKeyValueAt(0.8, startPos + QPoint(2, 0));
+    shakeAnim->setKeyValueAt(1, startPos);
+    
+    shakeAnim->setEasingCurve(QEasingCurve::OutQuad);
+    shakeAnim->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
 void RegisterWindow::resetFormState() {

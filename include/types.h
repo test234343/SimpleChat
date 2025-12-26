@@ -64,6 +64,32 @@ struct User {
 
 
 /**
+ * @brief Структура метаданных голосового сообщения
+ * @note Хранит только метаданные, аудио данные хранятся отдельно на сервере
+ */
+struct VoiceMetadata {
+    std::string fileId;      // UUID файла на сервере
+    int durationSecs;        // Длительность в секундах
+    std::string mimeType;    // MIME тип (e.g., "audio/wav")
+    std::string url;         // URL для скачивания (опционально, генерируется)
+
+    VoiceMetadata() : durationSecs(0) {}
+    
+    VoiceMetadata(const std::string& fid, int duration, const std::string& mime)
+        : fileId(fid), durationSecs(duration), mimeType(mime) {}
+
+    bool isValid() const {
+        return !fileId.empty() && durationSecs > 0 && !mimeType.empty();
+    }
+    
+    // Генерировать URL из fileId
+    std::string getUrl() const {
+        if (!url.empty()) return url;
+        return "/api/audio/" + fileId;
+    }
+};
+
+/**
  * @brief Структура для ссылки на ответ
  * @note Аналог TypeScript Message.replyTo поле
  */
@@ -87,12 +113,17 @@ struct Message {
     std::string senderId;        // ID отправителя
     std::string text;            // Текст сообщения
     std::optional<std::string> imageUrl;  // Base64 или URL изображения
+    std::optional<VoiceMetadata> voiceData;  // Метаданные голосового сообщения
     int64_t timestamp;           // Timestamp в миллисекундах
     std::optional<ReplyContext> replyTo;  // Контекст ответа
 
+    bool isVoiceMessage() const {
+        return voiceData.has_value() && voiceData->isValid();
+    }
+
     bool isValid() const {
         return !id.empty() && !senderId.empty() &&
-               (!text.empty() || imageUrl.has_value());
+               (!text.empty() || imageUrl.has_value() || isVoiceMessage());
     }
 };
 

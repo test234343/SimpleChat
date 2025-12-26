@@ -6,6 +6,8 @@
 #include "types.h"
 #include "chat_service.h"
 #include "json_handler.h"
+#include "audio_storage.h"
+#include "http_audio_api.h"
 #include <boost/asio.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
@@ -175,17 +177,18 @@ public:
             return;
         }
         
-        std::string messageToWrite;
         {
             std::lock_guard<std::mutex> lock(writeMutex_);
             if (writeQueue_.empty()) {
                 writeInProgress_ = false;
                 return;
             }
-            messageToWrite = writeQueue_.front();
         }
         
-        ws_.async_write(net::buffer(messageToWrite),
+        // IMPORTANT: Use the string directly from the queue - do NOT copy to local variable!
+        // The buffer must remain valid until async_write completes.
+        // We pop from queue in on_write() after the write is done.
+        ws_.async_write(net::buffer(writeQueue_.front()),
             beast::bind_front_handler(&WebSocketSession::on_write, shared_from_this()));
     }
 
@@ -202,10 +205,11 @@ public:
         bool hasMore = false;
         {
             std::lock_guard<std::mutex> lock(writeMutex_);
+            // Pop the message we just finished writing
             if (!writeQueue_.empty()) {
                 writeQueue_.pop_front();
-                hasMore = !writeQueue_.empty();
             }
+            hasMore = !writeQueue_.empty();
             if (!hasMore) {
                 writeInProgress_ = false;
             }
@@ -363,6 +367,22 @@ public:
             message.senderId = currentUserId_;
             message.text = text;
             message.timestamp = Utils::getCurrentTimestamp();
+
+            // Handle voiceData if present
+            if (msg.contains("voiceData") && !msg.at("voiceData").is_null()) {
+                auto voiceJson = msg.at("voiceData");
+                VoiceMetadata voice;
+                voice.fileId = voiceJson.value("fileId", "");
+                voice.durationSecs = voiceJson.value("durationSecs", 0);
+                voice.mimeType = voiceJson.value("mimeType", "audio/wav");
+                voice.url = voiceJson.value("url", "");
+                
+                if (voice.isValid()) {
+                    message.voiceData = voice;
+                    std::cout << "[WebSocketSession] Voice message: fileId=" << voice.fileId 
+                              << ", duration=" << voice.durationSecs << "s" << std::endl;
+                }
+            }
 
             // Handle reply if present
             if (msg.contains("replyToId") && !msg.at("replyToId").is_null()) {
@@ -760,7 +780,8 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
 
     try {
         auto const address = net::ip::make_address("0.0.0.0");
-        auto const port = static_cast<unsigned short>(8080);
+        auto const wsPort = static_cast<unsigned short>(8080);
+        auto const httpPort = static_cast<unsigned short>(8081);  // HTTP API port
         auto const threads = 4;
 
         std::cout << std::endl;
@@ -771,14 +792,25 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
 
         std::string dbPath = "data/chat.db";
         std::string dbDir = "data";
+        std::string audioDir = "data/audio";
+        
         if (!std::filesystem::exists(dbDir)) {
             std::filesystem::create_directory(dbDir);
             std::cout << "[Main] Created directory: " << dbDir << std::endl;
+        }
+        
+        if (!std::filesystem::exists(audioDir)) {
+            std::filesystem::create_directories(audioDir);
+            std::cout << "[Main] Created directory: " << audioDir << std::endl;
         }
 
         std::cout << "[Main] Initializing ChatService..." << std::endl;
         ChatService chatService(dbPath);
         std::cout << "[Main] ChatService initialized" << std::endl;
+        
+        std::cout << "[Main] Initializing AudioStorage..." << std::endl;
+        AudioStorage audioStorage(audioDir);
+        std::cout << "[Main] AudioStorage initialized" << std::endl;
 
         net::io_context ioc{threads};
         g_ioc_ptr = &ioc;
@@ -791,10 +823,15 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
         signal(SIGTERM, signalHandler);
 #endif
 
-        std::make_shared<HttpListener>(ioc, tcp::endpoint{address, port}, chatService)->run();
+        // WebSocket server
+        std::make_shared<HttpListener>(ioc, tcp::endpoint{address, wsPort}, chatService)->run();
+        
+        // HTTP Audio API server
+        std::make_shared<HttpApiListener>(ioc, tcp::endpoint{address, httpPort}, audioStorage, chatService)->run();
 
         std::cout << "[Main] Server started successfully" << std::endl;
-        std::cout << "[Main] Listening on " << address << ":" << port << "..." << std::endl;
+        std::cout << "[Main] WebSocket listening on " << address << ":" << wsPort << std::endl;
+        std::cout << "[Main] HTTP API listening on " << address << ":" << httpPort << std::endl;
         std::cout << "[Main] Press Ctrl+C to shutdown" << std::endl;
         std::cout << std::endl;
 

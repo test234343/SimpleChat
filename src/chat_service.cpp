@@ -208,18 +208,31 @@ void ChatService::sendMessage(const std::string& chatId, const Message& message)
         msg.timestamp = Utils::getCurrentTimestamp();
     }
 
-    // Insert to database
+    // Log voice message details (metadata only, no audio data)
+    if (msg.isVoiceMessage()) {
+        std::cout << "[ChatService] Processing voice message: fileId=" 
+                  << msg.voiceData->fileId 
+                  << ", duration=" << msg.voiceData->durationSecs << "s"
+                  << ", mimeType=" << msg.voiceData->mimeType << std::endl;
+    }
+
+    // Insert to database (stores only metadata for voice messages, not audio data)
     if (!db_->insertMessage(chatId, msg)) {
         throw std::runtime_error("Failed to save message");
     }
 
     // Broadcast event to all clients in chat
+    // Note: For voice messages, only metadata is included (fileId, duration, mimeType, url)
+    // Audio data is NOT included in the broadcast - clients download via HTTP API
     json payload = JsonHandler::messageToJson(msg);
     payload["chatId"] = chatId;
     auto sender = db_->getUserById(msg.senderId);
     if(sender) payload["senderName"] = sender->name;
 
     std::cout << "[ChatService] Broadcasting NEW_MESSAGE event for chatId: " << chatId << std::endl;
+    if (msg.isVoiceMessage()) {
+        std::cout << "[ChatService] Voice message broadcast (metadata only, no audio data)" << std::endl;
+    }
     std::cout << "[ChatService] Payload: " << payload.dump() << std::endl;
 
     Event event(EventType::NEW_MESSAGE, payload.dump());

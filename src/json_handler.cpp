@@ -40,6 +40,11 @@ json messageToJson(const Message& message) {
         j["imageUrl"] = message.imageUrl.value();
     }
 
+    // Voice metadata
+    if (message.voiceData && message.voiceData->isValid()) {
+        j["voiceData"] = voiceMetadataToJson(*message.voiceData);
+    }
+
     if (message.replyTo && message.replyTo->isValid()) {
         json replyJson = {
             {"id", message.replyTo->id},
@@ -53,6 +58,15 @@ json messageToJson(const Message& message) {
     }
 
     return j;
+}
+
+json voiceMetadataToJson(const VoiceMetadata& voice) {
+    return {
+        {"fileId", voice.fileId},
+        {"durationSecs", voice.durationSecs},
+        {"mimeType", voice.mimeType},
+        {"url", voice.getUrl()}
+    };
 }
 
 json chatToJson(const Chat& chat) {
@@ -138,6 +152,11 @@ Message jsonToMessage(const json& j) {
         msg.imageUrl = j.at("imageUrl").get<std::string>();
     }
 
+    // Voice metadata
+    if (j.contains("voiceData") && !j.at("voiceData").is_null()) {
+        msg.voiceData = jsonToVoiceMetadata(j.at("voiceData"));
+    }
+
     if (j.contains("replyTo") && !j.at("replyTo").is_null()) {
         auto reply = j.at("replyTo");
         ReplyContext replyCtx;
@@ -151,6 +170,15 @@ Message jsonToMessage(const json& j) {
     }
 
     return msg;
+}
+
+VoiceMetadata jsonToVoiceMetadata(const json& j) {
+    VoiceMetadata voice;
+    voice.fileId = j.value("fileId", "");
+    voice.durationSecs = j.value("durationSecs", 0);
+    voice.mimeType = j.value("mimeType", "audio/wav");
+    voice.url = j.value("url", "");
+    return voice;
 }
 
 Chat jsonToChat(const json& j) {

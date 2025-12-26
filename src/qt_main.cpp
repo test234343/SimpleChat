@@ -1,6 +1,7 @@
 #include "LoginWindow.h"
 #include "RegisterWindow.h"
 #include "MainWindow.h"
+#include "StyleEngine.h"
 #include <QApplication>
 #include <QPropertyAnimation>
 #include <QParallelAnimationGroup>
@@ -15,18 +16,74 @@ int main(int argc, char *argv[])
     QApplication a(argc, argv);
 
     // Modern Flat 2.0 Design System - 2025
+    // Note: Font smoothing (TY1.1-TY1.3) is handled natively by Qt's font rendering engine
+    // Qt doesn't support CSS properties like -webkit-font-smoothing, -moz-osx-font-smoothing, text-rendering
     a.setStyleSheet(R"(
         /* ================================================================
            GLOBAL RESET & BASE STYLES
+           Note: Font smoothing (TY1.1-TY1.3) is handled natively by Qt
            ================================================================ */
         * {
             font-family: 'Inter', 'Segoe UI', 'Roboto', sans-serif;
             outline: none;
-        }
+        })
         
         QWidget {
             background-color: #121212;
             color: #E0E0E0;
+        }
+        
+        /* ================================================================
+           TEXT HIERARCHY (TY2.1-TY2.5)
+           ================================================================ */
+        /* Heading: 28px, weight 600, tracking -0.5px */
+        .heading, QLabel[class="heading"] {
+            font-size: 28px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+        
+        /* Title: 18px, weight 600, tracking -0.3px */
+        .title, QLabel[class="title"] {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+        }
+        
+        /* Body: 14px, weight 400, tracking 0px */
+        .body, QLabel[class="body"] {
+            font-size: 14px;
+            font-weight: 400;
+            letter-spacing: 0px;
+        }
+        
+        /* Label: 12px, weight 500, tracking 0.5px */
+        .label, QLabel[class="label"] {
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Small: 11px, weight 400, tracking 0.3px */
+        .small, QLabel[class="small"] {
+            font-size: 11px;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+        
+        /* ================================================================
+           DARK THEME TYPOGRAPHY ADJUSTMENTS (TY1.4-TY1.6)
+           Increased letter-spacing and line-height for dark backgrounds
+           ================================================================ */
+        /* Dark theme body text adjustments */
+        QWidget {
+            letter-spacing: 0.3px;  /* TY1.4: Increased letter-spacing */
+            line-height: 1.6;       /* TY1.5: Improved line-height */
+        }
+        
+        /* Font weight 400-500 for dark theme (TY1.6) */
+        QLabel, QLineEdit, QTextEdit, QTextBrowser {
+            font-weight: 400;
         }
         
         /* ================================================================
@@ -98,15 +155,73 @@ int main(int argc, char *argv[])
             background-color: #252525;
         }
         QLineEdit:focus, QTextEdit:focus {
-            border: 1px solid #6366F1;
+            border: 2px solid #5DADE2;  /* AC1.2: Focus color for dark theme */
             background-color: #1E1E1E;
+            outline: none;
         }
         QLineEdit::placeholder {
             color: #9E9E9E;
         }
         
         /* ================================================================
+           FOCUS INDICATORS (AC1.1-AC1.4)
+           Visible focus states for keyboard navigation
+           ================================================================ */
+        /* Focus indicator for buttons - 2px solid border with offset (AC1.1-AC1.2) */
+        QPushButton:focus {
+            border: 2px solid #5DADE2;  /* AC1.2: Focus color for dark theme */
+            outline: none;
+        }
+        
+        /* Focus indicator for list items */
+        QListWidget::item:focus {
+            border: 2px solid #5DADE2;
+        }
+        
+        /* Focus indicator for checkboxes */
+        QCheckBox:focus {
+            outline: 2px solid #5DADE2;
+            outline-offset: 4px;  /* AC1.1: 4px offset */
+        }
+        
+        /* Never use outline: none without replacement (AC1.3) */
+        /* All focusable elements above have visible focus states */
+        
+        /* ================================================================
+           REDUCED MOTION SUPPORT (AC2.1-AC2.4)
+           Respects user preference for reduced motion
+           ================================================================ */
+        /* 
+         * Note: Qt doesn't support @media queries directly in stylesheets.
+         * Reduced motion is handled programmatically in StyleEngine::reducedMotionStyle()
+         * and applied when the system preference is detected.
+         * 
+         * When reduced motion is enabled:
+         * - All animations have duration 0.01ms (AC2.1)
+         * - Animation iteration count is 1 (AC2.2)
+         * - Essential transitions preserved (color, size changes) (AC2.3)
+         * - Functionality works without motion (AC2.4)
+         */
+        
+        /* ================================================================
+           HIGH CONTRAST MODE SUPPORT (AC3.1-AC3.4)
+           Accessibility adjustments for Windows High Contrast Mode
+           ================================================================ */
+        /*
+         * Note: High contrast mode is handled programmatically via
+         * StyleEngine::highContrastAdjustments() when Windows High Contrast
+         * Mode is detected.
+         * 
+         * When high contrast mode is enabled:
+         * - Border thickness increased to 2px (AC3.1)
+         * - Darker text colors for readability (AC3.2)
+         * - Increased shadow effects (AC3.3)
+         * - Touch targets increased to 56x56px (AC3.4)
+         */
+        
+        /* ================================================================
            BUTTONS
+           Touch target minimum size 48x48px (GT1.1)
            ================================================================ */
         QPushButton {
             background-color: #6366F1;
@@ -116,7 +231,8 @@ int main(int argc, char *argv[])
             font-weight: 600;
             font-size: 14px;
             padding: 10px 20px;
-            min-height: 20px;
+            min-height: 28px;  /* Combined with padding = ~48px */
+            min-width: 48px;   /* GT1.1: Minimum touch target size */
         }
         QPushButton:hover {
             background-color: #5558E3;
@@ -127,6 +243,21 @@ int main(int argc, char *argv[])
         QPushButton:disabled {
             background-color: #2C2C2C;
             color: #6E6E6E;
+        }
+        
+        /* Icon buttons - ensure 48x48 minimum (GT1.1) */
+        QPushButton[flat="true"], QToolButton {
+            min-width: 48px;
+            min-height: 48px;
+        }
+        
+        /* Minimum gap between touch targets 8px (GT1.2) */
+        QPushButton {
+            margin: 4px;  /* 4px on each side = 8px gap between adjacent buttons */
+        }
+        
+        QToolButton {
+            margin: 4px;
         }
         
         /* ================================================================

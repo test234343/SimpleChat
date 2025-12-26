@@ -614,6 +614,23 @@ void ChatClient::sendMessageWithReply(const std::string& chatId, const std::stri
     write(request.dump());
 }
 
+void ChatClient::sendVoiceMessage(const std::string& chatId, const VoiceMetadata& voiceData) {
+    json voiceJson = {
+        {"fileId", voiceData.fileId},
+        {"durationSecs", voiceData.durationSecs},
+        {"mimeType", voiceData.mimeType},
+        {"url", voiceData.getUrl()}
+    };
+    
+    json request = {
+        {"type", "SEND_MESSAGE"},
+        {"chatId", chatId},
+        {"text", ""},  // Empty text for voice messages
+        {"voiceData", voiceJson}
+    };
+    write(request.dump());
+}
+
 void ChatClient::sendTyping(const std::string& chatId, bool isTyping) {
     json request = {
         {"type", "TYPING"},
